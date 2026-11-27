@@ -70,12 +70,15 @@ Durante el preprocesamiento del archivo `nba_dailyleaders_full_24_25.csv` se res
 
 # Explicación de mi código (fragmentos)
 
+1. Partición train/test
+   
 `from sklearn.model_selection import train_test_split
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)`
 
 Este fragmento divide los datos en un 80% para entrenamiento (X_train, y_train) y un 20% para evaluación (X_test, y_test), conservando la proporción original de clases mediante stratify=y y fijando random_state=42 para que los resultados sean reproducibles. La separación se ejecuta antes de aplicar transformaciones estadísticas como escalado o imputaciones basadas en promedios para evitar la fuga de datos (data leakage). Si se preprocesara toda la tabla antes de dividir, la información estadística del conjunto de prueba contaminaría el entrenamiento y produciría métricas optimistas e irreales. De esta manera, X_test actúa como una simulación limpia de partidos futuros nunca vistos por el modelo.
 
-
+2. Línea base
+   
 `from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import f1_score, accuracy_score`
@@ -90,6 +93,25 @@ y_pred_rf = modelo_rf.predict(X_test)`
 
 Primero se entrena un DummyClassifier con la estrategia most_frequent, el cual funciona como referencia mínima al predecir siempre la clase mayoritaria sin usar las estadísticas del partido. A continuación, se entrena un RandomForestClassifier con 200 árboles de decisión sobre X_train para capturar patrones reales entre eficiencia de tiro, minutos, asistencias y pérdidas. Finalmente, ambos modelos realizan predicciones sobre el mismo conjunto X_test para comparar sus puntajes de f1_score y accuracy_score. Esta comparación demuestra objetivamente cuánto valor predictivo aportan las variables construidas frente a una predicción trivial por azar o frecuencia.
 
+3. app.py y rango en los Datos
+
+`df_f = df_base.copy()
+    if fase_sel.value != "Todas":
+        df_f = df_f[df_f["Fase_Temporada"] == fase_sel.value]
+    if rol_sel.value != "Todos":
+        df_f = df_f[df_f["Rol_Minutos"] == rol_sel.value]
+    if condicion_sel.value != "Todas":
+        df_f = df_f[df_f["Condicion"] == condicion_sel.value]
+    if equipo_sel.value != "Todos":
+        df_f = df_f[df_f["Tm"] == equipo_sel.value]`
+
+  `if len(df_f) == 0:
+        solara.Warning("No hay registros que coincidan con la combinación de filtros seleccionada.")
+        return`
+
+Este bloque no lo agregue al proyecto, ya que quise probar algo diferente y que se vea mucho más estético con el trabajo, así que el código presentado es una suposición.
+El bloque parte de una copia del DataFrame base (df_base.copy()) para no alterar los datos originales cargados en caché cada vez que cambia un filtro. De forma secuencial, evalúa el valor activo de cada selector reactivo (fase_sel, rol_sel, condicion_sel, equipo_sel) y va filtrando las filas de df_f únicamente cuando el usuario elige una categoría específica distinta de "Todas" o "Todos". Inmediatamente después, la validación if len(df_f) == 0: protege la aplicación cuando una combinación de filtros no arroja resultados (por ejemplo, filtrar Play-In / Playoffs en un equipo eliminado en temporada regular), mostrando una alerta con solara.Warning y cortando la ejecución con return para evitar errores de división por cero o gráficos vacíos.
+        
 ---
 
 ## Cambio concreto propuesto para el tablero (app.py)
